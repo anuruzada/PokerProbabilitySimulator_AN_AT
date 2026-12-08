@@ -1,5 +1,7 @@
 """Functions for evaluating and comparing poker hands."""
 
+
+from itertools import combinations
 from cards import Card
 
 
@@ -137,3 +139,18 @@ def evaluate_five_cards(cards):
 
     # High card
     return (0,) + tuple(ranks)
+
+def evaluate_hand(cards):
+    """Find the strongest five-card hand from five to seven cards."""
+
+    validate_cards(cards, (5, 6, 7))
+
+    best_score = None
+
+    for hand in combinations(cards, 5):
+        score = evaluate_five_cards(hand)
+
+        if best_score is None or score > best_score:
+            best_score = score
+
+    return best_score
