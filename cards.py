@@ -40,3 +40,47 @@ class Card:
 
         return self.rank == other.rank and self.suit == other.suit
 
+
+
+class Deck:
+    """Represent a standard deck of 52 playing cards."""
+
+    def __init__(self):
+        """Create a deck containing all 52 cards."""
+
+        self.cards = []
+
+        suits = ["hearts", "diamonds", "clubs", "spades"]
+
+        for suit in suits:
+            for rank in range(2, 15):
+                self.cards.append(Card(rank, suit))
+
+    def shuffle(self):
+        """Shuffle the cards in the deck."""
+
+        random.shuffle(self.cards)
+
+    def deal(self, num_cards=1):
+        """Remove and return the requested number of cards as a list."""
+
+        if not isinstance(num_cards, int) or num_cards <= 0:
+            raise ValueError("Enter a positive integer.")
+
+        if num_cards > len(self.cards):
+            raise ValueError("Not enough cards in the deck.")
+
+        dealt_cards = []
+
+        for i in range(num_cards):
+            dealt_cards.append(self.cards.pop())
+
+        return dealt_cards
+
+    def remove_card(self, card):
+        """Remove a specific card from the deck."""
+
+        if card not in self.cards:
+            raise ValueError("Card is not in the deck.")
+
+        self.cards.remove(card)
