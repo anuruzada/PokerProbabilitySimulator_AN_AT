@@ -1,6 +1,7 @@
 import tkinter as tk
 from tkinter import ttk, messagebox
-
+from cards import Card
+from simulation import simulate
 
 RANKS = ("2", "3", "4", "5", "6", "7", "8", "9",
          "10", "J", "Q", "K", "A")
@@ -232,11 +233,48 @@ class PokerGUI:
             )
 
     def run_simulation(self):
+        """Run the simulation and display the probabilities."""
+
         try:
             self.validate_inputs()
-            self.status.set(
-                "Inputs validated. Simulation engine pending."
+
+            player_cards = []
+            community_cards = []
+
+            for rank, suit in self.player_cards:
+                rank_value = RANKS.index(rank.get()) + 2
+                player_cards.append(Card(rank_value, suit.get()))
+
+            for rank, suit in self.community_cards:
+                if rank.get():
+                    rank_value = RANKS.index(rank.get()) + 2
+                    community_cards.append(
+                        Card(rank_value, suit.get())
+                    )
+
+            opponents = int(self.opponents.get())
+            simulations = int(self.simulations.get())
+
+            self.status.set("Running simulation...")
+            self.root.update_idletasks()
+
+            results = simulate(
+                player_cards,
+                community_cards,
+                opponents,
+                simulations
             )
+
+            win = results["wins"] / simulations * 100
+            loss = results["losses"] / simulations * 100
+            tie = results["ties"] / simulations * 100
+
+            self.win_result.set(f"{win:.2f}%")
+            self.loss_result.set(f"{loss:.2f}%")
+            self.tie_result.set(f"{tie:.2f}%")
+
+            self.status.set("Simulation completed.")
+
         except ValueError as error:
             self.status.set("Invalid inputs")
             messagebox.showerror("Input Error", str(error))
