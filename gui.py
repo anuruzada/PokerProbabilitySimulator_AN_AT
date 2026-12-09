@@ -2,6 +2,7 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 from cards import Card
 from simulation import simulate
+from table_view import PokerTable
 
 RANKS = ("2", "3", "4", "5", "6", "7", "8", "9",
          "10", "J", "Q", "K", "A")
@@ -14,8 +15,8 @@ class PokerGUI:
     def __init__(self, root):
         self.root = root
         self.root.title("Texas Hold'em Poker Probability Simulator")
-        self.root.geometry("850x650")
-        self.root.minsize(800, 600)
+        self.root.geometry("900x800")
+        self.root.minsize(800, 760)
 
         self.player_cards = []
         self.community_cards = []
@@ -46,31 +47,10 @@ class PokerGUI:
             font=("Arial", 13)
         ).pack(pady=(0, 20))
 
-        player_frame = ttk.LabelFrame(
-            main, text="Player Cards", padding=15
-        )
-        player_frame.pack(fill="x", pady=8)
+        self.table = PokerTable(main, RANKS, SUITS)
 
-        for i in range(2):
-            card = self.create_card_selector(
-                player_frame, f"Card {i + 1}", i
-            )
-            self.player_cards.append(card)
-
-        community_frame = ttk.LabelFrame(
-            main, text="Community Cards", padding=15
-        )
-        community_frame.pack(fill="x", pady=8)
-
-        card_labels = (
-            "Flop 1", "Flop 2", "Flop 3", "Turn", "River"
-        )
-
-        for i, label in enumerate(card_labels):
-            card = self.create_card_selector(
-                community_frame, label, i
-            )
-            self.community_cards.append(card)
+        self.player_cards = self.table.player_cards
+        self.community_cards = self.table.community_cards
 
         settings_frame = ttk.LabelFrame(
             main, text="Simulation Settings", padding=15
