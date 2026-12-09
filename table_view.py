@@ -29,13 +29,13 @@ class PokerTable:
 
         self.canvas = tk.Canvas(
             parent,
-            width=740,
+            width=570,
             height=380,
             bg="#181d1a",
             highlightthickness=0
         )
 
-        self.canvas.pack(fill="x", pady=10)
+        self.canvas.pack(pady=10)
 
         # Create seven card slots.
         for i in range(7):

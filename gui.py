@@ -37,8 +37,8 @@ class PokerGUI:
         """Initialize application settings and interface components."""
         self.root = root
         self.root.title("Texas Hold'em Poker Probability Simulator")
-        self.root.geometry("900x800")
-        self.root.minsize(800, 760)
+        self.root.geometry("820x720")
+        self.root.minsize(700, 540)
 
         self.opponents = tk.StringVar(value="3")
         self.simulations = tk.StringVar(value="1000")
@@ -89,21 +89,69 @@ class PokerGUI:
         scenario_tab = ttk.Frame(self.notebook, padding=12)
         convergence_tab = ttk.Frame(self.notebook, padding=12)
 
-        self.notebook.add(hand_tab, text="Hand Analysis")
-        self.notebook.add(scenario_tab, text="Scenario Comparison")
+        self.notebook.add(hand_tab, text="Poker Odds")
+        self.notebook.add(scenario_tab, text="Compare Opponents")
         self.notebook.add(
-            convergence_tab, text="Convergence Analysis"
+            convergence_tab, text="Simulation Size & Speed"
         )
 
-        self.create_hand_tab(hand_tab)
-        self.create_scenario_tab(scenario_tab)
-        self.create_convergence_tab(convergence_tab)
+        self.create_hand_tab(self.scrollable_frame(hand_tab))
+        self.create_scenario_tab(self.scrollable_frame(scenario_tab))
+        self.create_convergence_tab(
+            self.scrollable_frame(convergence_tab)
+        )
 
         for rank, suit in self.player_cards + self.community_cards:
             rank.trace_add("write", self.update_card_summary)
             suit.trace_add("write", self.update_card_summary)
 
         self.update_card_summary()
+
+    def scrollable_frame(self, parent):
+        """Create a frame with vertical scrolling."""
+
+        background = ttk.Style().lookup("TFrame", "background")
+
+        canvas = tk.Canvas(
+            parent,
+            bg=background,
+            highlightthickness=0
+        )
+
+        scrollbar = ttk.Scrollbar(
+            parent,
+            orient="vertical",
+            command=canvas.yview
+        )
+
+        content = ttk.Frame(canvas)
+
+        window = canvas.create_window(
+            (0, 0),
+            window=content,
+            anchor="nw"
+        )
+
+        canvas.configure(yscrollcommand=scrollbar.set)
+
+        content.bind(
+            "<Configure>",
+            lambda event: canvas.configure(
+                scrollregion=canvas.bbox("all")
+            )
+        )
+
+        canvas.bind(
+            "<Configure>",
+            lambda event: canvas.itemconfigure(
+                window, width=event.width
+            )
+        )
+
+        scrollbar.pack(side="right", fill="y")
+        canvas.pack(side="left", fill="both", expand=True)
+
+        return content
 
     def create_hand_tab(self, parent):
         """Create the interactive table and individual hand analysis."""
