@@ -43,9 +43,9 @@ class PokerGUI:
         self.opponents = tk.StringVar(value="3")
         self.simulations = tk.StringVar(value="1000")
 
-        self.win_result = tk.StringVar(value="Not calculated")
-        self.loss_result = tk.StringVar(value="Not calculated")
-        self.tie_result = tk.StringVar(value="Not calculated")
+        self.win_result = tk.StringVar(value="—")
+        self.loss_result = tk.StringVar(value="—")
+        self.tie_result = tk.StringVar(value="—")
 
         self.status = tk.StringVar(value="Ready")
         self.card_summary = tk.StringVar()
@@ -211,28 +211,58 @@ class PokerGUI:
         results_frame = ttk.LabelFrame(
             parent, text="Simulation Results", padding=12
         )
+
+        results_frame = ttk.LabelFrame(
+            parent, text="Simulation Results", padding=12
+        )
         results_frame.pack(fill="x", pady=5)
 
         results = (
-            ("Win Probability", self.win_result),
-            ("Loss Probability", self.loss_result),
-            ("Tie Probability", self.tie_result)
+            ("WIN", self.win_result, "#7BDBA5"),
+            ("LOSS", self.loss_result, "#F38B89"),
+            ("TIE", self.tie_result, "#E3C784")
         )
 
-        for i, (label, variable) in enumerate(results):
+        for i, (label, variable, color) in enumerate(results):
             results_frame.columnconfigure(i, weight=1)
 
             ttk.Label(
                 results_frame,
                 text=label,
-                font=("Arial", 13, "bold")
-            ).grid(row=0, column=i, pady=3)
+                font=("Arial", 12, "bold")
+            ).grid(row=0, column=i, pady=5)
 
             ttk.Label(
                 results_frame,
                 textvariable=variable,
-                font=("Arial", 18)
-            ).grid(row=1, column=i, pady=3)
+                font=("Arial", 26, "bold"),
+                foreground=color
+            ).grid(row=1, column=i, pady=5)
+
+        # Create a horizontal probability bar.
+        self.probability_bar = tk.Canvas(
+            results_frame,
+            width=450,
+            height=18,
+            bg="#27362E",
+            highlightthickness=0
+        )
+
+        self.probability_bar.grid(
+            row=2, column=0, columnspan=3, pady=12
+        )
+
+        self.hand_explanation = ttk.Label(
+            results_frame,
+            text="Run a simulation to calculate your probabilities.",
+            font=("Arial", 12),
+            wraplength=500,
+            justify="center"
+        )
+
+        self.hand_explanation.grid(
+            row=3, column=0, columnspan=3, pady=8
+        )
 
         ttk.Label(
             parent,
@@ -679,19 +709,53 @@ class PokerGUI:
             self.show_error(self.status, error)
 
     def display_simulation_results(self, results):
-        """Display win, loss and tie probabilities as percentages."""
+        """Display simulation probabilities and a colored bar."""
+
         probabilities = calculate_probabilities(results)
 
-        self.win_result.set(
-            f"{probabilities['win_probability']:.2%}"
+        win = probabilities["win_probability"]
+        loss = probabilities["loss_probability"]
+        tie = probabilities["tie_probability"]
+
+        self.win_result.set(f"{win:.2%}")
+        self.loss_result.set(f"{loss:.2%}")
+        self.tie_result.set(f"{tie:.2%}")
+
+        # Clear the previous probability bar.
+        self.probability_bar.delete("all")
+
+        width = 450
+        height = 18
+        start = 0
+
+        segments = (
+            (win, "#7BDBA5"),
+            (loss, "#F38B89"),
+            (tie, "#E3C784")
         )
 
-        self.loss_result.set(
-            f"{probabilities['loss_probability']:.2%}"
-        )
+        # Draw each outcome according to its probability.
+        for probability, color in segments:
+            end = start + probability * width
 
-        self.tie_result.set(
-            f"{probabilities['tie_probability']:.2%}"
+            self.probability_bar.create_rectangle(
+                start, 0, end, height,
+                fill=color,
+                outline=""
+            )
+
+            start = end
+
+        # Explain the results using the actual outcome counts.
+        total = sum(results.values())
+
+        self.hand_explanation.configure(
+            text=(
+                f"Your hand won {results['wins']:,}, "
+                f"lost {results['losses']:,} and "
+                f"tied {results['ties']:,} out of "
+                f"{total:,} simulated games."
+            )
         )
 
     def run_scenario_comparison(self):
@@ -828,9 +892,15 @@ class PokerGUI:
             "100, 500, 1000, 5000, 10000"
         )
 
-        self.win_result.set("Not calculated")
-        self.loss_result.set("Not calculated")
-        self.tie_result.set("Not calculated")
+        self.win_result.set("—")
+        self.loss_result.set("—")
+        self.tie_result.set("—")
+
+        self.probability_bar.delete("all")
+
+        self.hand_explanation.configure(
+            text="Run a simulation to calculate your probabilities."
+        )
 
         self.status.set("Ready")
         self.scenario_status.set("Ready")
