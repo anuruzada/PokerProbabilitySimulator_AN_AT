@@ -9,10 +9,15 @@ from cards import Card
 from simulation import simulate
 
 
-WIN_COLOR = "#287653"
-LOSS_COLOR = "#B32636"
-TIE_COLOR = "#B39552"
-RUNTIME_COLOR = "#506C91"
+WIN_COLOR = "#7BDBA5"
+LOSS_COLOR = "#F38B89"
+TIE_COLOR = "#E3C784"
+RUNTIME_COLOR = "#8CC5E8"
+
+FIGURE_COLOR = "#181F1B"
+GRAPH_COLOR = "#173C2E"
+TEXT_COLOR = "#F3F0E5"
+GRID_COLOR = "#91AC9B"
 
 
 def calculate_probabilities(results):
@@ -122,15 +127,34 @@ def analyze_convergence(
 
 
 def create_axes(figure=None):
-    """Create a standalone figure or reuse an existing figure."""
+    """Create a graph using the poker table color theme."""
     if figure is None:
         figure = Figure(figsize=(8, 4.5))
 
     figure.clear()
+    figure.set_facecolor(FIGURE_COLOR)
+
     ax = figure.add_subplot(111)
+    ax.set_facecolor(GRAPH_COLOR)
+
+    # Axis titles and numbers.
+    ax.xaxis.label.set_color(TEXT_COLOR)
+    ax.yaxis.label.set_color(TEXT_COLOR)
+    ax.tick_params(axis="both", colors=TEXT_COLOR, labelsize=11)
+
+    ax.xaxis.label.set_size(12)
+    ax.yaxis.label.set_size(12)
+
+    # Graph borders and gridlines.
+    for spine in ax.spines.values():
+        spine.set_color(GRID_COLOR)
+
+    ax.grid(True, color=GRID_COLOR, alpha=0.2)
+    ax.set_axisbelow(True)
+
+    figure.set_layout_engine("constrained")
 
     return figure, ax
-
 
 def style_probability_axes(ax):
     """Apply consistent formatting to probability graphs."""
@@ -168,12 +192,17 @@ def plot_opponent_comparison(data, figure=None):
             label=label
         )
 
-    ax.set_title("Probability vs. Number of Opponents")
+    ax.set_title(
+        "How Opponents Affect Your Chances",
+        color=TEXT_COLOR,
+        fontsize=14,
+        pad=12
+    )
+
     ax.set_xlabel("Number of Opponents")
     ax.set_xticks(opponents)
 
     style_probability_axes(ax)
-    figure.tight_layout()
 
     return figure
 
@@ -197,14 +226,19 @@ def plot_convergence(data, figure=None):
         label="Estimated Win Probability"
     )
 
-    ax.set_title("Monte Carlo Convergence")
-    ax.set_xlabel("Number of Simulations")
+    ax.set_title(
+        "Estimated Win Probability",
+        color=TEXT_COLOR,
+        fontsize=14,
+        pad=12
+    )
+
+    ax.set_xlabel("Number of Simulations (Log Scale)")
     ax.set_xscale("log")
     ax.set_xticks(trials)
     ax.set_xticklabels([f"{count:,}" for count in trials])
 
     style_probability_axes(ax)
-    figure.tight_layout()
 
     return figure
 
@@ -228,15 +262,24 @@ def plot_runtime(data, figure=None):
         label="Execution Time"
     )
 
-    ax.set_title("Simulation Runtime Analysis")
+    ax.set_title(
+        "How Long Do Simulations Take?",
+        color=TEXT_COLOR,
+        fontsize=14,
+        pad=12
+    )
     ax.set_xlabel("Number of Simulations")
     ax.set_ylabel("Execution Time (seconds)")
     ax.set_ylim(bottom=0)
     ax.grid(True, alpha=0.25)
     ax.set_axisbelow(True)
-    ax.legend(loc="best", frameon=False)
+    ax.legend(
+        loc="best",
+        frameon=False,
+        labelcolor=TEXT_COLOR,
+        fontsize=11
+    )
 
-    figure.tight_layout()
 
     return figure
 

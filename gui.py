@@ -58,6 +58,8 @@ class PokerGUI:
             value="100, 500, 1000, 5000, 10000"
         )
         self.convergence_status = tk.StringVar(value="Ready")
+        self.scenario_explanation = tk.StringVar()
+        self.convergence_explanation = tk.StringVar()
 
         self.action_buttons = []
         self.job_queue = queue.Queue()
@@ -302,8 +304,12 @@ class PokerGUI:
             self.scenario_figure, master=parent
         )
 
+        self.scenario_canvas.get_tk_widget().configure(
+            height=340
+        )
+
         self.scenario_canvas.get_tk_widget().pack(
-            fill="both", expand=True
+            fill="x", pady=10
         )
 
         self.clear_plot(
@@ -311,6 +317,14 @@ class PokerGUI:
             self.scenario_canvas,
             "Run a scenario comparison to display results."
         )
+
+        ttk.Label(
+            parent,
+            textvariable=self.scenario_explanation,
+            font=("Arial", 12),
+            wraplength=600,
+            justify="left"
+        ).pack(pady=10)
 
         ttk.Label(
             parent,
@@ -391,34 +405,35 @@ class PokerGUI:
         graphs = ttk.Notebook(parent)
         graphs.pack(fill="both", expand=True)
 
-        convergence_frame = ttk.Frame(graphs)
-        runtime_frame = ttk.Frame(graphs)
-
-        graphs.add(
-            convergence_frame, text="Probability Convergence"
-        )
-        graphs.add(runtime_frame, text="Computational Runtime")
-
         self.convergence_figure = Figure(figsize=(7, 4))
         self.runtime_figure = Figure(figsize=(7, 4))
 
         self.convergence_canvas = FigureCanvasTkAgg(
             self.convergence_figure,
-            master=convergence_frame
+            master=parent
         )
 
         self.runtime_canvas = FigureCanvasTkAgg(
             self.runtime_figure,
-            master=runtime_frame
+            master=parent
+        )
+
+        self.convergence_canvas.get_tk_widget().configure(
+            height=340
         )
 
         self.convergence_canvas.get_tk_widget().pack(
-            fill="both", expand=True
+            fill="x", pady=10
+        )
+
+        self.runtime_canvas.get_tk_widget().configure(
+            height=340
         )
 
         self.runtime_canvas.get_tk_widget().pack(
-            fill="both", expand=True
+            fill="x", pady=10
         )
+
 
         self.clear_plot(
             self.convergence_figure,
@@ -434,14 +449,24 @@ class PokerGUI:
 
         ttk.Label(
             parent,
+            textvariable=self.convergence_explanation,
+            font=("Arial", 12),
+            wraplength=600,
+            justify="left"
+        ).pack(pady=10)
+
+        ttk.Label(
+            parent,
             textvariable=self.convergence_status,
             wraplength=700
         ).pack(pady=8)
 
     @staticmethod
     def clear_plot(figure, canvas, message):
-        """Clear a figure and display a centered placeholder."""
+        """Display a placeholder before calculating results."""
+
         figure.clear()
+        figure.set_facecolor("#181F1B")
 
         figure.text(
             0.5,
@@ -449,8 +474,8 @@ class PokerGUI:
             message,
             ha="center",
             va="center",
-            fontsize=11,
-            color="#666666"
+            fontsize=12,
+            color="#F3F0E5"
         )
 
         canvas.draw()
@@ -702,9 +727,24 @@ class PokerGUI:
             self.show_error(self.scenario_status, error)
 
     def display_scenario_results(self, data):
-        """Update the embedded opponent comparison graph."""
+        """Display the comparison graph and explain the results."""
+
         plot_opponent_comparison(data, self.scenario_figure)
         self.scenario_canvas.draw()
+
+        first = data[0]
+        last = data[-1]
+
+        self.scenario_explanation.set(
+            f"Against {first['num_opponents']} opponent(s), "
+            f"your estimated chance of winning is "
+            f"{first['win_probability']:.1%}. "
+            f"Against {last['num_opponents']} opponent(s), "
+            f"it is {last['win_probability']:.1%}.\n\n"
+            "More opponents generally reduce your chance "
+            "of winning because more players can have "
+            "a stronger hand."
+        )
 
     def run_convergence_analysis(self):
         """Analyze simulation convergence and execution time."""
@@ -746,12 +786,29 @@ class PokerGUI:
             self.show_error(self.convergence_status, error)
 
     def display_convergence_results(self, data):
-        """Update the convergence and computational runtime graphs."""
+        """Display the graphs and explain the results."""
+
         plot_convergence(data, self.convergence_figure)
         plot_runtime(data, self.runtime_figure)
 
         self.convergence_canvas.draw()
         self.runtime_canvas.draw()
+
+        first = data[0]
+        last = data[-1]
+
+        self.convergence_explanation.set(
+            f"With {first['num_simulations']:,} simulations, "
+            f"the estimated win probability was "
+            f"{first['win_probability']:.1%}.\n"
+            f"With {last['num_simulations']:,} simulations, "
+            f"it was {last['win_probability']:.1%}.\n\n"
+            f"The calculation time changed from "
+            f"{first['elapsed_time']:.3f} seconds to "
+            f"{last['elapsed_time']:.3f} seconds.\n\n"
+            "More simulations generally reduce random "
+            "uncertainty, but require more computational time."
+        )
 
     def reset(self):
         """Restore default settings and clear all analysis results."""
@@ -778,6 +835,9 @@ class PokerGUI:
         self.status.set("Ready")
         self.scenario_status.set("Ready")
         self.convergence_status.set("Ready")
+
+        self.scenario_explanation.set("")
+        self.convergence_explanation.set("")
 
         self.clear_plot(
             self.scenario_figure,
