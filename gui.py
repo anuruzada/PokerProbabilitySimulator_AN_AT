@@ -1,25 +1,44 @@
+"""Graphical interface for the poker probability simulator."""
+
+import queue
+import threading
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import messagebox, ttk
+
+from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+from matplotlib.figure import Figure
+
+from analysis import (
+    analyze_convergence,
+    calculate_probabilities,
+    compare_opponents,
+    plot_convergence,
+    plot_opponent_comparison,
+    plot_runtime,
+    validate_counts
+)
 from cards import Card
 from simulation import simulate
-from table_view import PokerTable
+from table_view import PokerTable, SYMBOLS
 
-RANKS = ("2", "3", "4", "5", "6", "7", "8", "9",
-         "10", "J", "Q", "K", "A")
+
+RANKS = (
+    "2", "3", "4", "5", "6", "7", "8", "9",
+    "10", "J", "Q", "K", "A"
+)
 
 SUITS = ("hearts", "diamonds", "clubs", "spades")
 
 
 class PokerGUI:
+    """Display the poker simulator and statistical analysis tools."""
 
     def __init__(self, root):
+        """Initialize application settings and interface components."""
         self.root = root
         self.root.title("Texas Hold'em Poker Probability Simulator")
         self.root.geometry("900x800")
         self.root.minsize(800, 760)
-
-        self.player_cards = []
-        self.community_cards = []
 
         self.opponents = tk.StringVar(value="3")
         self.simulations = tk.StringVar(value="1000")
@@ -27,12 +46,28 @@ class PokerGUI:
         self.win_result = tk.StringVar(value="Not calculated")
         self.loss_result = tk.StringVar(value="Not calculated")
         self.tie_result = tk.StringVar(value="Not calculated")
+
         self.status = tk.StringVar(value="Ready")
+        self.card_summary = tk.StringVar()
+
+        self.scenario_max = tk.StringVar(value="6")
+        self.scenario_trials = tk.StringVar(value="1000")
+        self.scenario_status = tk.StringVar(value="Ready")
+
+        self.trial_counts = tk.StringVar(
+            value="100, 500, 1000, 5000, 10000"
+        )
+        self.convergence_status = tk.StringVar(value="Ready")
+
+        self.action_buttons = []
+        self.job_queue = queue.Queue()
+        self.busy = False
 
         self.create_widgets()
 
     def create_widgets(self):
-        main = ttk.Frame(self.root, padding=25)
+        """Create the application header and three analysis tabs."""
+        main = ttk.Frame(self.root, padding=15)
         main.pack(fill="both", expand=True)
 
         ttk.Label(
@@ -45,59 +80,88 @@ class PokerGUI:
             main,
             text="Monte Carlo Simulation and Statistical Analysis",
             font=("Arial", 13)
-        ).pack(pady=(0, 20))
+        ).pack(pady=(0, 12))
 
-        self.table = PokerTable(main, RANKS, SUITS)
+        self.notebook = ttk.Notebook(main)
+        self.notebook.pack(fill="both", expand=True)
+
+        hand_tab = ttk.Frame(self.notebook, padding=12)
+        scenario_tab = ttk.Frame(self.notebook, padding=12)
+        convergence_tab = ttk.Frame(self.notebook, padding=12)
+
+        self.notebook.add(hand_tab, text="Hand Analysis")
+        self.notebook.add(scenario_tab, text="Scenario Comparison")
+        self.notebook.add(
+            convergence_tab, text="Convergence Analysis"
+        )
+
+        self.create_hand_tab(hand_tab)
+        self.create_scenario_tab(scenario_tab)
+        self.create_convergence_tab(convergence_tab)
+
+        for rank, suit in self.player_cards + self.community_cards:
+            rank.trace_add("write", self.update_card_summary)
+            suit.trace_add("write", self.update_card_summary)
+
+        self.update_card_summary()
+
+    def create_hand_tab(self, parent):
+        """Create the interactive table and individual hand analysis."""
+        self.table = PokerTable(parent, RANKS, SUITS)
 
         self.player_cards = self.table.player_cards
         self.community_cards = self.table.community_cards
 
-        settings_frame = ttk.LabelFrame(
-            main, text="Simulation Settings", padding=15
+        settings = ttk.LabelFrame(
+            parent, text="Simulation Settings", padding=10
         )
-        settings_frame.pack(fill="x", pady=8)
+        settings.pack(fill="x", pady=5)
 
         ttk.Label(
-            settings_frame, text="Number of opponents:"
-        ).grid(row=0, column=0, padx=10, pady=5)
+            settings, text="Number of opponents:"
+        ).grid(row=0, column=0, padx=8, pady=5)
 
         ttk.Spinbox(
-            settings_frame,
+            settings,
             from_=1,
             to=22,
             textvariable=self.opponents,
-            width=10
-        ).grid(row=0, column=1, padx=10)
+            width=8
+        ).grid(row=0, column=1, padx=8)
 
         ttk.Label(
-            settings_frame, text="Number of simulations:"
-        ).grid(row=0, column=2, padx=10, pady=5)
+            settings, text="Number of simulations:"
+        ).grid(row=0, column=2, padx=8, pady=5)
 
         ttk.Entry(
-            settings_frame,
+            settings,
             textvariable=self.simulations,
             width=12
-        ).grid(row=0, column=3, padx=10)
+        ).grid(row=0, column=3, padx=8)
 
-        button_frame = ttk.Frame(main)
-        button_frame.pack(pady=15)
+        buttons = ttk.Frame(parent)
+        buttons.pack(pady=8)
 
-        ttk.Button(
-            button_frame,
+        run_button = ttk.Button(
+            buttons,
             text="Run Simulation",
             command=self.run_simulation
-        ).pack(side="left", padx=10)
+        )
+        run_button.pack(side="left", padx=10)
 
-        ttk.Button(
-            button_frame,
+        reset_button = ttk.Button(
+            buttons,
             text="Reset",
             command=self.reset
-        ).pack(side="left", padx=10)
+        )
+        reset_button.pack(side="left", padx=10)
+
+        self.action_buttons.extend([run_button, reset_button])
 
         results_frame = ttk.LabelFrame(
-            main, text="Simulation Results", padding=20
+            parent, text="Simulation Results", padding=12
         )
-        results_frame.pack(fill="x", pady=8)
+        results_frame.pack(fill="x", pady=5)
 
         results = (
             ("Win Probability", self.win_result),
@@ -112,58 +176,277 @@ class PokerGUI:
                 results_frame,
                 text=label,
                 font=("Arial", 13, "bold")
-            ).grid(row=0, column=i, pady=5)
+            ).grid(row=0, column=i, pady=3)
 
             ttk.Label(
                 results_frame,
                 textvariable=variable,
                 font=("Arial", 18)
-            ).grid(row=1, column=i, pady=5)
+            ).grid(row=1, column=i, pady=3)
 
         ttk.Label(
-            main,
-            textvariable=self.status
-        ).pack(pady=10)
+            parent,
+            textvariable=self.status,
+            wraplength=700
+        ).pack(pady=5)
 
-    def create_card_selector(self, parent, label, column):
-        parent.columnconfigure(column, weight=1)
+    def create_scenario_tab(self, parent):
+        """Create controls and a graph for opponent comparisons."""
+        ttk.Label(
+            parent,
+            text="Scenario Comparison",
+            font=("Arial", 18, "bold")
+        ).pack(pady=(5, 8))
 
-        frame = ttk.Frame(parent, padding=5)
-        frame.grid(row=0, column=column)
+        ttk.Label(
+            parent,
+            text=(
+                "Compare the selected hand against different "
+                "numbers of opponents."
+            ),
+            wraplength=700
+        ).pack(pady=5)
 
-        rank = tk.StringVar()
-        suit = tk.StringVar()
+        ttk.Label(
+            parent,
+            textvariable=self.card_summary,
+            wraplength=700
+        ).pack(pady=5)
 
-        ttk.Label(frame, text=label).pack(pady=3)
+        settings = ttk.LabelFrame(
+            parent, text="Comparison Settings", padding=12
+        )
+        settings.pack(fill="x", pady=8)
 
-        ttk.Combobox(
-            frame,
-            textvariable=rank,
-            values=("",) + RANKS,
-            state="readonly",
+        ttk.Label(
+            settings, text="Maximum opponents:"
+        ).grid(row=0, column=0, padx=8, pady=5)
+
+        ttk.Spinbox(
+            settings,
+            from_=1,
+            to=22,
+            textvariable=self.scenario_max,
             width=8
-        ).pack(pady=3)
+        ).grid(row=0, column=1, padx=8)
 
-        ttk.Combobox(
-            frame,
-            textvariable=suit,
-            values=("",) + SUITS,
-            state="readonly",
-            width=10
-        ).pack(pady=3)
+        ttk.Label(
+            settings, text="Trials per scenario:"
+        ).grid(row=0, column=2, padx=8, pady=5)
 
-        return rank, suit
+        ttk.Entry(
+            settings,
+            textvariable=self.scenario_trials,
+            width=12
+        ).grid(row=0, column=3, padx=8)
 
-    def validate_inputs(self):
-        selected_cards = []
-        community_count = 0
+        button = ttk.Button(
+            parent,
+            text="Compare Scenarios",
+            command=self.run_scenario_comparison
+        )
+        button.pack(pady=8)
+
+        self.action_buttons.append(button)
+
+        self.scenario_figure = Figure(figsize=(7, 4))
+        self.scenario_canvas = FigureCanvasTkAgg(
+            self.scenario_figure, master=parent
+        )
+
+        self.scenario_canvas.get_tk_widget().pack(
+            fill="both", expand=True
+        )
+
+        self.clear_plot(
+            self.scenario_figure,
+            self.scenario_canvas,
+            "Run a scenario comparison to display results."
+        )
+
+        ttk.Label(
+            parent,
+            textvariable=self.scenario_status,
+            wraplength=700
+        ).pack(pady=8)
+
+    def create_convergence_tab(self, parent):
+        """Create controls and graphs for convergence and runtime."""
+        ttk.Label(
+            parent,
+            text="Convergence and Runtime Analysis",
+            font=("Arial", 18, "bold")
+        ).pack(pady=(5, 8))
+
+        ttk.Label(
+            parent,
+            text=(
+                "Explore how simulation count affects probability "
+                "estimates and execution time."
+            ),
+            wraplength=700
+        ).pack(pady=5)
+
+        ttk.Label(
+            parent,
+            textvariable=self.card_summary,
+            wraplength=700
+        ).pack(pady=5)
+
+        settings = ttk.LabelFrame(
+            parent, text="Analysis Settings", padding=12
+        )
+        settings.pack(fill="x", pady=8)
+
+        ttk.Label(
+            settings, text="Number of opponents:"
+        ).grid(row=0, column=0, padx=8, pady=5)
+
+        ttk.Spinbox(
+            settings,
+            from_=1,
+            to=22,
+            textvariable=self.opponents,
+            width=8
+        ).grid(row=0, column=1, padx=8)
+
+        ttk.Label(
+            settings, text="Simulation counts:"
+        ).grid(row=1, column=0, padx=8, pady=5)
+
+        ttk.Entry(
+            settings,
+            textvariable=self.trial_counts,
+            width=35
+        ).grid(
+            row=1, column=1, columnspan=3,
+            padx=8, sticky="w"
+        )
+
+        ttk.Label(
+            settings,
+            text="Enter positive trial counts separated by commas."
+        ).grid(
+            row=2, column=0, columnspan=4,
+            padx=8, pady=3
+        )
+
+        button = ttk.Button(
+            parent,
+            text="Run Convergence Analysis",
+            command=self.run_convergence_analysis
+        )
+        button.pack(pady=8)
+
+        self.action_buttons.append(button)
+
+        graphs = ttk.Notebook(parent)
+        graphs.pack(fill="both", expand=True)
+
+        convergence_frame = ttk.Frame(graphs)
+        runtime_frame = ttk.Frame(graphs)
+
+        graphs.add(
+            convergence_frame, text="Probability Convergence"
+        )
+        graphs.add(runtime_frame, text="Computational Runtime")
+
+        self.convergence_figure = Figure(figsize=(7, 4))
+        self.runtime_figure = Figure(figsize=(7, 4))
+
+        self.convergence_canvas = FigureCanvasTkAgg(
+            self.convergence_figure,
+            master=convergence_frame
+        )
+
+        self.runtime_canvas = FigureCanvasTkAgg(
+            self.runtime_figure,
+            master=runtime_frame
+        )
+
+        self.convergence_canvas.get_tk_widget().pack(
+            fill="both", expand=True
+        )
+
+        self.runtime_canvas.get_tk_widget().pack(
+            fill="both", expand=True
+        )
+
+        self.clear_plot(
+            self.convergence_figure,
+            self.convergence_canvas,
+            "Run an analysis to display probability convergence."
+        )
+
+        self.clear_plot(
+            self.runtime_figure,
+            self.runtime_canvas,
+            "Run an analysis to display computational runtime."
+        )
+
+        ttk.Label(
+            parent,
+            textvariable=self.convergence_status,
+            wraplength=700
+        ).pack(pady=8)
+
+    @staticmethod
+    def clear_plot(figure, canvas, message):
+        """Clear a figure and display a centered placeholder."""
+        figure.clear()
+
+        figure.text(
+            0.5,
+            0.5,
+            message,
+            ha="center",
+            va="center",
+            fontsize=11,
+            color="#666666"
+        )
+
+        canvas.draw()
+
+    def update_card_summary(self, *args):
+        """Update the selected card summary across analysis tabs."""
+        player = [
+            f"{rank.get()}{SYMBOLS[suit.get()]}"
+            for rank, suit in self.player_cards
+            if rank.get() and suit.get()
+        ]
+
+        community = [
+            f"{rank.get()}{SYMBOLS[suit.get()]}"
+            for rank, suit in self.community_cards
+            if rank.get() and suit.get()
+        ]
+
+        player_text = " ".join(player) or "Not selected"
+        board_text = " ".join(community) or "None"
+
+        self.card_summary.set(
+            f"Your hand: {player_text} | Community: {board_text}"
+        )
+
+    def get_selected_cards(self):
+        """Validate card selections and create backend Card objects."""
+        player_cards = []
+        community_cards = []
+        selected = []
         empty_community = False
 
         for rank, suit in self.player_cards:
-            if not rank.get() or not suit.get():
+            rank_value = rank.get()
+            suit_value = suit.get()
+
+            if not rank_value or not suit_value:
                 raise ValueError("Select both player cards.")
 
-            selected_cards.append((rank.get(), suit.get()))
+            selected.append((rank_value, suit_value))
+
+            player_cards.append(
+                Card(RANKS.index(rank_value) + 2, suit_value)
+            )
 
         for rank, suit in self.community_cards:
             rank_value = rank.get()
@@ -171,7 +454,7 @@ class PokerGUI:
 
             if bool(rank_value) != bool(suit_value):
                 raise ValueError(
-                    "Select both a rank and suit for each known card."
+                    "Select both a rank and suit for each card."
                 )
 
             if not rank_value:
@@ -183,97 +466,292 @@ class PokerGUI:
                     "Select community cards in order."
                 )
 
-            selected_cards.append((rank_value, suit_value))
-            community_count += 1
+            selected.append((rank_value, suit_value))
 
-        if community_count not in (0, 3, 4, 5):
+            community_cards.append(
+                Card(RANKS.index(rank_value) + 2, suit_value)
+            )
+
+        if len(community_cards) not in (0, 3, 4, 5):
             raise ValueError(
                 "Select 0, 3, 4, or 5 community cards."
             )
 
-        if len(selected_cards) != len(set(selected_cards)):
+        if len(selected) != len(set(selected)):
             raise ValueError("Duplicate cards are not allowed.")
 
+        return player_cards, community_cards
+
+    @staticmethod
+    def read_integer(variable, label, maximum=None):
+        """Read and validate a positive integer from a GUI field."""
         try:
-            opponents = int(self.opponents.get())
-            simulations = int(self.simulations.get())
+            value = int(variable.get())
         except ValueError:
             raise ValueError(
-                "Opponents and simulations must be whole numbers."
-            )
+                f"{label} must be a whole number."
+            ) from None
 
-        if not 1 <= opponents <= 22:
+        if value < 1:
+            raise ValueError(f"{label} must be positive.")
+
+        if maximum is not None and value > maximum:
             raise ValueError(
-                "The number of opponents must be between 1 and 22."
+                f"{label} must be between 1 and {maximum}."
             )
 
-        if simulations < 1:
-            raise ValueError(
-                "The number of simulations must be positive."
-            )
+        return value
 
-    def run_simulation(self):
-        """Run the simulation and display the probabilities."""
+    def validate_inputs(self):
+        """Validate inputs required for an individual simulation."""
+        player_cards, community_cards = self.get_selected_cards()
+
+        opponents = self.read_integer(
+            self.opponents, "Number of opponents", 22
+        )
+
+        simulations = self.read_integer(
+            self.simulations, "Number of simulations"
+        )
+
+        return player_cards, community_cards, opponents, simulations
+
+    @staticmethod
+    def execute_job(result_queue, task):
+        """Execute a simulation task without accessing Tkinter."""
+        try:
+            result_queue.put((True, task()))
+        except Exception as error:
+            result_queue.put((False, error))
+
+    def start_job(self, task, callback, status, description):
+        """Start a background simulation and schedule result polling."""
+        if self.busy:
+            return
+
+        self.busy = True
+        self.job_callback = callback
+        self.job_status = status
+        self.job_description = description
+
+        for button in self.action_buttons:
+            button.configure(state="disabled")
+
+        status.set("Running analysis. Please wait...")
+
+        worker = threading.Thread(
+            target=self.execute_job,
+            args=(self.job_queue, task),
+            daemon=True
+        )
+
+        worker.start()
+        self.root.after(50, self.poll_job)
+
+    def poll_job(self):
+        """Check for completed work and update the GUI safely."""
+        try:
+            success, result = self.job_queue.get_nowait()
+        except queue.Empty:
+            self.root.after(50, self.poll_job)
+            return
 
         try:
-            self.validate_inputs()
+            if success:
+                self.job_callback(result)
 
-            player_cards = []
-            community_cards = []
+                self.job_status.set(
+                    f"Completed | {self.job_description}"
+                )
+            else:
+                raise result
 
-            for rank, suit in self.player_cards:
-                rank_value = RANKS.index(rank.get()) + 2
-                player_cards.append(Card(rank_value, suit.get()))
+        except Exception as error:
+            self.show_error(self.job_status, error)
 
-            for rank, suit in self.community_cards:
-                if rank.get():
-                    rank_value = RANKS.index(rank.get()) + 2
-                    community_cards.append(
-                        Card(rank_value, suit.get())
-                    )
+        finally:
+            self.busy = False
 
-            opponents = int(self.opponents.get())
-            simulations = int(self.simulations.get())
+            for button in self.action_buttons:
+                button.configure(state="normal")
 
-            self.status.set("Running simulation...")
-            self.root.update_idletasks()
+    def show_error(self, status, error):
+        """Display an input or simulation error to the user."""
+        status.set("Unable to complete analysis.")
 
-            results = simulate(
-                player_cards,
-                community_cards,
-                opponents,
-                simulations
+        messagebox.showerror(
+            "Analysis Error",
+            str(error),
+            parent=self.root
+        )
+
+    def run_simulation(self):
+        """Run an individual hand simulation in the background."""
+        try:
+            hero, board, opponents, trials = self.validate_inputs()
+
+            description = (
+                f"{self.card_summary.get()} | "
+                f"{opponents} opponent(s), {trials:,} trials"
             )
 
-            win = results["wins"] / simulations * 100
-            loss = results["losses"] / simulations * 100
-            tie = results["ties"] / simulations * 100
-
-            self.win_result.set(f"{win:.2f}%")
-            self.loss_result.set(f"{loss:.2f}%")
-            self.tie_result.set(f"{tie:.2f}%")
-
-            self.status.set("Simulation completed.")
+            self.start_job(
+                lambda: simulate(hero, board, opponents, trials),
+                self.display_simulation_results,
+                self.status,
+                description
+            )
 
         except ValueError as error:
-            self.status.set("Invalid inputs")
-            messagebox.showerror("Input Error", str(error))
+            self.show_error(self.status, error)
+
+    def display_simulation_results(self, results):
+        """Display win, loss and tie probabilities as percentages."""
+        probabilities = calculate_probabilities(results)
+
+        self.win_result.set(
+            f"{probabilities['win_probability']:.2%}"
+        )
+
+        self.loss_result.set(
+            f"{probabilities['loss_probability']:.2%}"
+        )
+
+        self.tie_result.set(
+            f"{probabilities['tie_probability']:.2%}"
+        )
+
+    def run_scenario_comparison(self):
+        """Compare probabilities across a range of opponents."""
+        try:
+            hero, board = self.get_selected_cards()
+
+            maximum = self.read_integer(
+                self.scenario_max, "Maximum opponents", 22
+            )
+
+            trials = self.read_integer(
+                self.scenario_trials, "Trials per scenario"
+            )
+
+            counts = list(range(1, maximum + 1))
+
+            description = (
+                f"{self.card_summary.get()} | "
+                f"1-{maximum} opponents, {trials:,} trials each"
+            )
+
+            self.start_job(
+                lambda: compare_opponents(
+                    hero, board, counts, trials
+                ),
+                self.display_scenario_results,
+                self.scenario_status,
+                description
+            )
+
+        except ValueError as error:
+            self.show_error(self.scenario_status, error)
+
+    def display_scenario_results(self, data):
+        """Update the embedded opponent comparison graph."""
+        plot_opponent_comparison(data, self.scenario_figure)
+        self.scenario_canvas.draw()
+
+    def run_convergence_analysis(self):
+        """Analyze simulation convergence and execution time."""
+        try:
+            hero, board = self.get_selected_cards()
+
+            opponents = self.read_integer(
+                self.opponents, "Number of opponents", 22
+            )
+
+            try:
+                counts = [
+                    int(value.strip())
+                    for value in self.trial_counts.get().split(",")
+                ]
+            except ValueError:
+                raise ValueError(
+                    "Enter whole numbers separated by commas."
+                ) from None
+
+            counts = validate_counts(counts, "simulation count")
+
+            description = (
+                f"{self.card_summary.get()} | "
+                f"{opponents} opponent(s), "
+                f"{counts[0]:,}-{counts[-1]:,} trials"
+            )
+
+            self.start_job(
+                lambda: analyze_convergence(
+                    hero, board, opponents, counts
+                ),
+                self.display_convergence_results,
+                self.convergence_status,
+                description
+            )
+
+        except ValueError as error:
+            self.show_error(self.convergence_status, error)
+
+    def display_convergence_results(self, data):
+        """Update the convergence and computational runtime graphs."""
+        plot_convergence(data, self.convergence_figure)
+        plot_runtime(data, self.runtime_figure)
+
+        self.convergence_canvas.draw()
+        self.runtime_canvas.draw()
 
     def reset(self):
+        """Restore default settings and clear all analysis results."""
+        if self.busy:
+            return
+
         for rank, suit in self.player_cards + self.community_cards:
             rank.set("")
             suit.set("")
 
         self.opponents.set("3")
         self.simulations.set("1000")
+        self.scenario_max.set("6")
+        self.scenario_trials.set("1000")
+
+        self.trial_counts.set(
+            "100, 500, 1000, 5000, 10000"
+        )
 
         self.win_result.set("Not calculated")
         self.loss_result.set("Not calculated")
         self.tie_result.set("Not calculated")
+
         self.status.set("Ready")
+        self.scenario_status.set("Ready")
+        self.convergence_status.set("Ready")
+
+        self.clear_plot(
+            self.scenario_figure,
+            self.scenario_canvas,
+            "Run a scenario comparison to display results."
+        )
+
+        self.clear_plot(
+            self.convergence_figure,
+            self.convergence_canvas,
+            "Run an analysis to display probability convergence."
+        )
+
+        self.clear_plot(
+            self.runtime_figure,
+            self.runtime_canvas,
+            "Run an analysis to display computational runtime."
+        )
 
 
 def launch_gui():
+    """Initialize and launch the Tkinter application."""
     root = tk.Tk()
     PokerGUI(root)
     root.mainloop()

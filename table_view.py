@@ -22,7 +22,6 @@ class PokerTable:
 
     def __init__(self, parent, ranks, suits):
         """Initialize the table and card slots."""
-
         self.ranks = ranks
         self.suits = suits
         self.images = []
@@ -55,7 +54,6 @@ class PokerTable:
 
     def load_image(self, path, width, height, cover=False):
         """Load and resize an image if it exists."""
-
         if not path.exists():
             return None
 
@@ -71,7 +69,6 @@ class PokerTable:
 
     def card_image_path(self, rank, suit):
         """Find the image file for a selected card."""
-
         if not rank or not suit:
             return ASSETS / "cards" / "empty_card.png"
 
@@ -82,7 +79,6 @@ class PokerTable:
 
     def draw_table(self, *args):
         """Draw the poker table and position the cards."""
-
         width = self.canvas.winfo_width()
         height = self.canvas.winfo_height()
 
@@ -153,7 +149,6 @@ class PokerTable:
 
     def draw_card(self, index, x, y, width, height, label):
         """Draw an individual clickable card."""
-
         rank_var, suit_var = self.slots[index]
 
         rank = rank_var.get()
@@ -224,7 +219,6 @@ class PokerTable:
 
     def choose_card(self, index):
         """Open a window displaying all available card images."""
-
         window = tk.Toplevel(self.canvas)
         window.title("Select a Card")
         window.resizable(False, False)
@@ -287,7 +281,6 @@ class PokerTable:
 
     def select_card(self, index, rank, suit, window):
         """Store the selected card and close the window."""
-
         rank_var, suit_var = self.slots[index]
 
         rank_var.set(rank)

@@ -8,7 +8,6 @@ class Card:
 
     def __init__(self, rank, suit):
         """Initialize a card with a rank and suit."""
-
         if not isinstance(rank, int) or rank not in range(2, 15):
             raise ValueError("Invalid card rank.")
 
@@ -20,7 +19,6 @@ class Card:
 
     def __str__(self):
         """Return the card as a readable string."""
-
         names = {
             11: "Jack",
             12: "Queen",
@@ -34,7 +32,6 @@ class Card:
 
     def __eq__(self, other):
         """Check whether two cards have the same rank and suit."""
-
         if not isinstance(other, Card):
             return NotImplemented
 
@@ -47,7 +44,6 @@ class Deck:
 
     def __init__(self):
         """Create a deck containing all 52 cards."""
-
         self.cards = []
 
         suits = ["hearts", "diamonds", "clubs", "spades"]
@@ -58,12 +54,10 @@ class Deck:
 
     def shuffle(self):
         """Shuffle the cards in the deck."""
-
         random.shuffle(self.cards)
 
     def deal(self, num_cards=1):
         """Remove and return the requested number of cards as a list."""
-
         if not isinstance(num_cards, int) or num_cards <= 0:
             raise ValueError("Enter a positive integer.")
 
@@ -79,7 +73,6 @@ class Deck:
 
     def remove_card(self, card):
         """Remove a specific card from the deck."""
-
         if card not in self.cards:
             raise ValueError("Card is not in the deck.")
 

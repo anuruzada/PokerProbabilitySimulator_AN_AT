@@ -1,3 +1,5 @@
+"""Unit tests for the Monte Carlo simulation engine."""
+
 import unittest
 
 from cards import Card
@@ -5,8 +7,10 @@ from simulation import simulate
 
 
 class TestSimulation(unittest.TestCase):
+    """Test simulation accuracy, reproducibility and input validation."""
 
     def setUp(self):
+        """Prepare reusable player and community cards."""
         self.hero = [
             Card(14, "spades"),
             Card(14, "hearts")
@@ -19,11 +23,13 @@ class TestSimulation(unittest.TestCase):
         ]
 
     def test_total_outcomes(self):
+        """Check that outcome counts equal the number of trials."""
         results = simulate(self.hero, [], 2, 200, seed=42)
 
         self.assertEqual(sum(results.values()), 200)
 
     def test_result_keys(self):
+        """Check that results contain wins, losses and ties."""
         results = simulate(self.hero, [], 1, 50, seed=42)
 
         self.assertEqual(
@@ -32,6 +38,7 @@ class TestSimulation(unittest.TestCase):
         )
 
     def test_nonnegative_results(self):
+        """Check that outcome counts are nonnegative integers."""
         results = simulate(self.hero, [], 2, 100, seed=42)
 
         for value in results.values():
@@ -39,12 +46,14 @@ class TestSimulation(unittest.TestCase):
             self.assertGreaterEqual(value, 0)
 
     def test_reproducibility(self):
+        """Check that identical seeds produce identical outcomes."""
         first = simulate(self.hero, [], 2, 100, seed=42)
         second = simulate(self.hero, [], 2, 100, seed=42)
 
         self.assertEqual(first, second)
 
     def test_guaranteed_win(self):
+        """Check a hand that cannot lose or tie."""
         hero = [
             Card(14, "spades"),
             Card(13, "spades")
@@ -66,6 +75,7 @@ class TestSimulation(unittest.TestCase):
         )
 
     def test_guaranteed_tie(self):
+        """Check a community board that guarantees a tie."""
         hero = [
             Card(2, "hearts"),
             Card(3, "clubs")
@@ -84,6 +94,7 @@ class TestSimulation(unittest.TestCase):
         )
 
     def test_guaranteed_loss(self):
+        """Check a scenario in which the player must lose."""
         hero = [
             Card(2, "clubs"),
             Card(3, "diamonds")
@@ -105,6 +116,7 @@ class TestSimulation(unittest.TestCase):
         )
 
     def test_valid_community_stages(self):
+        """Check simulation support for every valid community stage."""
         turn = self.flop + [Card(8, "spades")]
         river = turn + [Card(6, "clubs")]
 
@@ -116,6 +128,7 @@ class TestSimulation(unittest.TestCase):
                 self.assertEqual(sum(results.values()), 50)
 
     def test_inputs_unchanged(self):
+        """Check that simulations preserve the original card lists."""
         hero = self.hero.copy()
         board = self.flop.copy()
 
@@ -125,14 +138,17 @@ class TestSimulation(unittest.TestCase):
         self.assertEqual(board, self.flop)
 
     def test_invalid_hero_count(self):
+        """Reject hands that do not contain exactly two cards."""
         with self.assertRaises(ValueError):
             simulate([self.hero[0]], [], 1, 100)
 
     def test_invalid_community_count(self):
+        """Reject invalid numbers of community cards."""
         with self.assertRaises(ValueError):
             simulate(self.hero, self.flop[:1], 1, 100)
 
     def test_duplicate_cards(self):
+        """Reject duplicate cards within the player hand."""
         hero = [
             Card(14, "spades"),
             Card(14, "spades")
@@ -142,6 +158,7 @@ class TestSimulation(unittest.TestCase):
             simulate(hero, [], 1, 100)
 
     def test_duplicate_community_card(self):
+        """Reject cards shared between the player hand and board."""
         board = [
             Card(14, "spades"),
             Card(7, "clubs"),
@@ -152,24 +169,29 @@ class TestSimulation(unittest.TestCase):
             simulate(self.hero, board, 1, 100)
 
     def test_invalid_card_type(self):
+        """Reject inputs that are not Card objects."""
         with self.assertRaises(ValueError):
             simulate(["A", "K"], [], 1, 100)
 
     def test_zero_opponents(self):
+        """Reject simulations without opponents."""
         with self.assertRaises(ValueError):
             simulate(self.hero, [], 0, 100)
 
     def test_too_many_opponents(self):
+        """Reject opponent counts exceeding deck capacity."""
         with self.assertRaises(ValueError):
             simulate(self.hero, [], 23, 100)
 
     def test_invalid_simulation_count(self):
+        """Reject nonpositive and noninteger simulation counts."""
         for count in (0, -100, 2.5):
             with self.subTest(count=count):
                 with self.assertRaises(ValueError):
                     simulate(self.hero, [], 1, count)
 
     def test_invalid_opponent_type(self):
+        """Reject noninteger opponent counts."""
         with self.assertRaises(ValueError):
             simulate(self.hero, [], 1.5, 100)
 

@@ -1,3 +1,5 @@
+"""Monte Carlo simulation of Texas Hold'em poker outcomes."""
+
 import random
 
 from cards import Card, Deck
@@ -6,7 +8,7 @@ from hand_evaluator import evaluate_hand
 
 def validate_inputs(hero_cards, community_cards,
                     num_opponents, num_simulations):
-
+    """Validate cards, opponent counts and simulation settings."""
     if len(hero_cards) != 2:
         raise ValueError("Exactly two player cards are required.")
 
@@ -38,7 +40,7 @@ def validate_inputs(hero_cards, community_cards,
 
 def simulate(hero_cards, community_cards, num_opponents,
              num_simulations, seed=None):
-
+    """Estimate win, loss and tie frequencies through random trials."""
     validate_inputs(
         hero_cards,
         community_cards,

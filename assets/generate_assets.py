@@ -1,3 +1,5 @@
+"""Generate and validate procedural poker visual assets."""
+
 from pathlib import Path
 import hashlib
 import random
@@ -63,10 +65,12 @@ GLYPHS = {
 
 
 def scaled_box(coords):
+    """Convert drawing coordinates to the supersampled resolution."""
     return tuple(round(value * SCALE) for value in coords)
 
 
 def new_card():
+    """Create a transparent canvas for a playing card."""
     return Image.new(
         "RGBA",
         (200 * SCALE, 280 * SCALE),
@@ -76,7 +80,7 @@ def new_card():
 
 def rounded(draw, coords, radius, fill=None,
             outline=None, width=1):
-
+    """Draw a rounded rectangle at the scaled resolution."""
     draw.rounded_rectangle(
         scaled_box(coords),
         radius=round(radius * SCALE),
@@ -87,7 +91,7 @@ def rounded(draw, coords, radius, fill=None,
 
 
 def line(draw, points, color, width=1):
-
+    """Draw connected lines with rounded endpoints."""
     points = [
         (round(x * SCALE), round(y * SCALE))
         for x, y in points
@@ -107,7 +111,7 @@ def line(draw, points, color, width=1):
 
 
 def draw_rank(draw, text, cx, cy, height, color):
-
+    """Draw a card rank using custom geometric lettering."""
     width = height * 0.58
     spacing = height * 0.21
 
@@ -134,8 +138,9 @@ def draw_rank(draw, text, cx, cy, height, color):
 
 def draw_suit(draw, suit, cx, cy, size, color,
               upside_down=False):
-
+    """Draw a conventional playing card suit symbol."""
     def point(x, y):
+        """Transform normalized suit coordinates into image coordinates."""
         if upside_down:
             x, y = -x, -y
 
@@ -145,13 +150,14 @@ def draw_suit(draw, suit, cx, cy, size, color,
         )
 
     def polygon(points):
+        """Draw a polygon using transformed suit coordinates."""
         draw.polygon(
             [point(x, y) for x, y in points],
             fill=color
         )
 
     def circle(x, y, radius):
-
+        """Draw a circle within the suit symbol."""
         center_x, center_y = point(x, y)
         radius = radius * size * SCALE
 
@@ -218,7 +224,7 @@ def draw_suit(draw, suit, cx, cy, size, color,
 
 
 def pip_positions(rank):
-
+    """Return the pip arrangement for a numerical card rank."""
     if rank == 2:
         return [(100, 70), (100, 210)]
 
@@ -267,7 +273,7 @@ def pip_positions(rank):
 
 
 def create_card(rank, suit):
-
+    """Create a playing card image for the given rank and suit."""
     image = new_card()
     draw = ImageDraw.Draw(image)
 
@@ -329,7 +335,7 @@ def create_card(rank, suit):
 
 
 def create_card_back():
-
+    """Create the geometric face-down card design."""
     image = new_card()
     draw = ImageDraw.Draw(image)
 
@@ -379,7 +385,7 @@ def create_card_back():
 
 
 def create_empty_card():
-
+    """Create a transparent placeholder for card selection."""
     image = new_card()
     draw = ImageDraw.Draw(image)
 
@@ -425,7 +431,7 @@ def create_empty_card():
 
 
 def create_table():
-
+    """Create the textured poker table background."""
     image = Image.new("RGB", (1200, 800), "#181D1A")
     draw = ImageDraw.Draw(image)
 
@@ -484,7 +490,7 @@ def create_table():
 
 
 def validate_assets():
-
+    """Verify asset coverage, dimensions, formats and uniqueness."""
     expected_cards = {
         f"{rank}_{suit}.png"
         for suit in SUITS
@@ -560,7 +566,7 @@ def validate_assets():
 
 
 def create_previews():
-
+    """Generate temporary contact sheet and table previews."""
     preview_dir = Path(
         tempfile.mkdtemp(prefix="poker_asset_previews_")
     )
@@ -647,7 +653,7 @@ def create_previews():
 
 
 def main():
-
+    """Generate, validate and preview the complete asset pack."""
     CARD_DIR.mkdir(parents=True, exist_ok=True)
     TABLE_DIR.mkdir(parents=True, exist_ok=True)
 

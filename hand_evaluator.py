@@ -20,7 +20,6 @@ HAND_NAMES = {
 
 def validate_cards(cards, allowed_sizes):
     """Check the number, type and uniqueness of the cards."""
-
     if len(cards) not in allowed_sizes:
         raise ValueError("Invalid number of cards.")
 
@@ -38,7 +37,6 @@ def validate_cards(cards, allowed_sizes):
 
 def count_ranks(cards):
     """Count how many times each card rank appears."""
-
     rank_counts = {}
 
     for card in cards:
@@ -54,7 +52,6 @@ def count_ranks(cards):
 
 def find_straight(ranks):
     """Return the highest rank of a straight, or zero."""
-
     unique_ranks = sorted(set(ranks), reverse=True)
 
     # Special case where the ace acts as a low card.
@@ -70,7 +67,6 @@ def find_straight(ranks):
 
 def evaluate_five_cards(cards):
     """Evaluate five cards and return their poker hand score."""
-
     validate_cards(cards, (5,))
 
     ranks = []
@@ -142,7 +138,6 @@ def evaluate_five_cards(cards):
 
 def evaluate_hand(cards):
     """Find the strongest five-card hand from five to seven cards."""
-
     validate_cards(cards, (5, 6, 7))
 
     best_score = None

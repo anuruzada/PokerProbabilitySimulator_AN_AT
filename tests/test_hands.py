@@ -8,7 +8,6 @@ from hand_evaluator import evaluate_five_cards, evaluate_hand
 
 def make_hand(ranks, suits):
     """Create a list of Card objects for testing."""
-
     suit_names = {
         "s": "spades",
         "h": "hearts",
