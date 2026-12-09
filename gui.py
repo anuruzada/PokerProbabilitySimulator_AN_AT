@@ -43,9 +43,9 @@ class PokerGUI:
         self.opponents = tk.StringVar(value="3")
         self.simulations = tk.StringVar(value="1000")
 
-        self.win_result = tk.StringVar(value="—")
-        self.loss_result = tk.StringVar(value="—")
-        self.tie_result = tk.StringVar(value="—")
+        self.win_result = tk.StringVar(value="–")
+        self.loss_result = tk.StringVar(value="–")
+        self.tie_result = tk.StringVar(value="–")
 
         self.status = tk.StringVar(value="Ready")
         self.card_summary = tk.StringVar()
@@ -54,9 +54,7 @@ class PokerGUI:
         self.scenario_trials = tk.StringVar(value="1000")
         self.scenario_status = tk.StringVar(value="Ready")
 
-        self.trial_counts = tk.StringVar(
-            value="100, 500, 1000, 5000, 10000"
-        )
+        self.trial_counts = [100, 500, 1000, 5000, 10000]
         self.convergence_status = tk.StringVar(value="Ready")
         self.scenario_explanation = tk.StringVar()
         self.convergence_explanation = tk.StringVar()
@@ -66,6 +64,47 @@ class PokerGUI:
         self.busy = False
 
         self.create_widgets()
+
+        # Detect changes to selected cards.
+        for rank, suit in self.player_cards + self.community_cards:
+
+            rank.trace_add(
+                "write",
+                lambda *args: self.invalidate_results(
+                    "hand", "scenario", "convergence"
+                )
+            )
+
+            suit.trace_add(
+                "write",
+                lambda *args: self.invalidate_results(
+                    "hand", "scenario", "convergence"
+                )
+            )
+
+        # Detect changes to simulation settings.
+        self.opponents.trace_add(
+            "write",
+            lambda *args: self.invalidate_results(
+                "hand", "convergence"
+            )
+        )
+
+        self.simulations.trace_add(
+            "write",
+            lambda *args: self.invalidate_results("hand")
+        )
+
+        self.scenario_max.trace_add(
+            "write",
+            lambda *args: self.invalidate_results("scenario")
+        )
+
+        self.scenario_trials.trace_add(
+            "write",
+            lambda *args: self.invalidate_results("scenario")
+        )
+
 
     def create_widgets(self):
         """Create the application header and three analysis tabs."""
@@ -157,6 +196,19 @@ class PokerGUI:
 
     def create_hand_tab(self, parent):
         """Create the interactive table and individual hand analysis."""
+        ttk.Label(
+            parent,
+            text=(
+                "Select your two cards and any known community cards.\n"
+                "Leave unknown community cards empty.\n"
+                "The simulator randomly generates the remaining cards "
+                "to estimate your chances of winning."
+            ),
+            font=("Arial", 12),
+            wraplength=600,
+            justify="center"
+        ).pack(pady=8)
+
         self.table = PokerTable(parent, RANKS, SUITS)
 
         self.player_cards = self.table.player_cards
@@ -403,24 +455,26 @@ class PokerGUI:
         ).grid(row=0, column=1, padx=8)
 
         ttk.Label(
-            settings, text="Simulation counts:"
-        ).grid(row=1, column=0, padx=8, pady=5)
-
-        ttk.Entry(
             settings,
-            textvariable=self.trial_counts,
-            width=35
+            text="Simulation sizes: 100, 500, 1,000, 5,000, 10,000",
+            wraplength=500
         ).grid(
-            row=1, column=1, columnspan=3,
-            padx=8, sticky="w"
+            row=1, column=0, columnspan=4,
+            padx=8, pady=8
         )
 
         ttk.Label(
             settings,
-            text="Enter positive trial counts separated by commas."
+            text=(
+                "Compare smaller and larger simulations to see "
+                "how the estimated probability and calculation "
+                "time change."
+            ),
+            wraplength=500,
+            justify="left"
         ).grid(
             row=2, column=0, columnspan=4,
-            padx=8, pady=3
+            padx=8, pady=5
         )
 
         button = ttk.Button(
@@ -531,6 +585,59 @@ class PokerGUI:
             f"Your hand: {player_text} | Community: {board_text}"
         )
 
+    def invalidate_results(self, *sections):
+        """Clear results when their input settings change."""
+
+        if self.busy and self.job_section in sections:
+            self.job_invalidated = True
+
+        if "hand" in sections and self.win_result.get() != "—":
+
+            self.win_result.set("—")
+            self.loss_result.set("—")
+            self.tie_result.set("—")
+
+            self.probability_bar.delete("all")
+
+            self.hand_explanation.configure(
+                text="Settings changed. Run the simulation again."
+            )
+
+            self.status.set("Ready")
+
+        if "scenario" in sections and self.scenario_explanation.get():
+
+            self.scenario_explanation.set("")
+
+            self.clear_plot(
+                self.scenario_figure,
+                self.scenario_canvas,
+                "Settings changed. Run the comparison again."
+            )
+
+            self.scenario_status.set("Ready")
+
+        if (
+            "convergence" in sections
+            and self.convergence_explanation.get()
+        ):
+
+            self.convergence_explanation.set("")
+
+            self.clear_plot(
+                self.convergence_figure,
+                self.convergence_canvas,
+                "Settings changed. Run the analysis again."
+            )
+
+            self.clear_plot(
+                self.runtime_figure,
+                self.runtime_canvas,
+                "Settings changed. Run the analysis again."
+            )
+
+            self.convergence_status.set("Ready")
+
     def get_selected_cards(self):
         """Validate card selections and create backend Card objects."""
         player_cards = []
@@ -627,11 +734,13 @@ class PokerGUI:
         except Exception as error:
             result_queue.put((False, error))
 
-    def start_job(self, task, callback, status, description):
+    def start_job(self, task, callback, status, description, section):
         """Start a background simulation and schedule result polling."""
         if self.busy:
             return
 
+        self.job_section = section
+        self.job_invalidated = False
         self.busy = True
         self.job_callback = callback
         self.job_status = status
@@ -660,7 +769,12 @@ class PokerGUI:
             return
 
         try:
-            if success:
+            if self.job_invalidated:
+                self.job_status.set(
+                    "Inputs changed. Run the analysis again."
+                )
+
+            elif success:
                 self.job_callback(result)
 
                 self.job_status.set(
@@ -702,8 +816,11 @@ class PokerGUI:
                 lambda: simulate(hero, board, opponents, trials),
                 self.display_simulation_results,
                 self.status,
-                description
+                description,
+                section="hand"
             )
+
+
 
         except ValueError as error:
             self.show_error(self.status, error)
@@ -784,7 +901,8 @@ class PokerGUI:
                 ),
                 self.display_scenario_results,
                 self.scenario_status,
-                description
+                description,
+                section="scenario"
             )
 
         except ValueError as error:
@@ -819,17 +937,7 @@ class PokerGUI:
                 self.opponents, "Number of opponents", 22
             )
 
-            try:
-                counts = [
-                    int(value.strip())
-                    for value in self.trial_counts.get().split(",")
-                ]
-            except ValueError:
-                raise ValueError(
-                    "Enter whole numbers separated by commas."
-                ) from None
-
-            counts = validate_counts(counts, "simulation count")
+            counts = self.trial_counts
 
             description = (
                 f"{self.card_summary.get()} | "
@@ -843,7 +951,8 @@ class PokerGUI:
                 ),
                 self.display_convergence_results,
                 self.convergence_status,
-                description
+                description,
+                section="convergence"
             )
 
         except ValueError as error:
@@ -888,9 +997,6 @@ class PokerGUI:
         self.scenario_max.set("6")
         self.scenario_trials.set("1000")
 
-        self.trial_counts.set(
-            "100, 500, 1000, 5000, 10000"
-        )
 
         self.win_result.set("—")
         self.loss_result.set("—")
