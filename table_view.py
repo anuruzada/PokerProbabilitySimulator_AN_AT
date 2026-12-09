@@ -220,6 +220,7 @@ class PokerTable:
     def choose_card(self, index):
         """Open a window displaying all available card images."""
         window = tk.Toplevel(self.canvas)
+        window.withdraw()
         window.title("Select a Card")
         window.resizable(False, False)
         window.transient(self.canvas.winfo_toplevel())
@@ -277,6 +278,20 @@ class PokerTable:
             pady=15
         )
 
+        # Center the card selection window on the screen.
+        window.update_idletasks()
+
+        width = window.winfo_reqwidth()
+        height = window.winfo_reqheight()
+
+        screen_width = window.winfo_screenwidth()
+        screen_height = window.winfo_screenheight()
+
+        x = max(0, (screen_width - width) // 2)
+        y = max(0, (screen_height - height) // 2)
+
+        window.geometry(f"+{x}+{y}")
+        window.deiconify()
         window.grab_set()
 
     def select_card(self, index, rank, suit, window):
