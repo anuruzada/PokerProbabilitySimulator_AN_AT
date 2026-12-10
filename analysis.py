@@ -162,7 +162,12 @@ def style_probability_axes(ax):
     ax.set_ylim(0, 100)
     ax.grid(True, alpha=0.25)
     ax.set_axisbelow(True)
-    ax.legend(loc="best", frameon=False)
+    ax.legend(
+        loc="best",
+        frameon=False,
+        labelcolor=TEXT_COLOR,
+        fontsize=11
+    )
 
 
 def plot_opponent_comparison(data, figure=None):

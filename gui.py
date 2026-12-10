@@ -14,8 +14,7 @@ from analysis import (
     compare_opponents,
     plot_convergence,
     plot_opponent_comparison,
-    plot_runtime,
-    validate_counts
+    plot_runtime
 )
 from cards import Card
 from simulation import simulate
@@ -150,7 +149,6 @@ class PokerGUI:
 
     def scrollable_frame(self, parent):
         """Create a frame with vertical scrolling."""
-
         background = ttk.Style().lookup("TFrame", "background")
 
         canvas = tk.Canvas(
@@ -259,10 +257,6 @@ class PokerGUI:
         reset_button.pack(side="left", padx=10)
 
         self.action_buttons.extend([run_button, reset_button])
-
-        results_frame = ttk.LabelFrame(
-            parent, text="Simulation Results", padding=12
-        )
 
         results_frame = ttk.LabelFrame(
             parent, text="Simulation Results", padding=12
@@ -482,12 +476,10 @@ class PokerGUI:
             text="Run Convergence Analysis",
             command=self.run_convergence_analysis
         )
+
         button.pack(pady=8)
 
         self.action_buttons.append(button)
-
-        graphs = ttk.Notebook(parent)
-        graphs.pack(fill="both", expand=True)
 
         self.convergence_figure = Figure(figsize=(7, 4))
         self.runtime_figure = Figure(figsize=(7, 4))
@@ -548,7 +540,6 @@ class PokerGUI:
     @staticmethod
     def clear_plot(figure, canvas, message):
         """Display a placeholder before calculating results."""
-
         figure.clear()
         figure.set_facecolor("#181F1B")
 
@@ -587,7 +578,6 @@ class PokerGUI:
 
     def invalidate_results(self, *sections):
         """Clear results when their input settings change."""
-
         if self.busy and self.job_section in sections:
             self.job_invalidated = True
 
@@ -827,7 +817,6 @@ class PokerGUI:
 
     def display_simulation_results(self, results):
         """Display simulation probabilities and a colored bar."""
-
         probabilities = calculate_probabilities(results)
 
         win = probabilities["win_probability"]
@@ -910,7 +899,6 @@ class PokerGUI:
 
     def display_scenario_results(self, data):
         """Display the comparison graph and explain the results."""
-
         plot_opponent_comparison(data, self.scenario_figure)
         self.scenario_canvas.draw()
 
@@ -960,7 +948,6 @@ class PokerGUI:
 
     def display_convergence_results(self, data):
         """Display the graphs and explain the results."""
-
         plot_convergence(data, self.convergence_figure)
         plot_runtime(data, self.runtime_figure)
 
